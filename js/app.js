@@ -8,7 +8,7 @@ const MENU = [
   { grp: 'Menu Administrasi', items: [['dasbor', 'Dasbor', 'layout-dashboard'], ['mahasiswa', 'Data Mahasiswa', 'users'], ['program', 'Program PMB', 'megaphone'], ['rapat', 'Catatan Rapat', 'file-text']] },
   { grp: 'Komunikasi', items: [['blast', 'Blast WA', 'send', 'ADMIN'], ['pesan', 'Pesan & Riwayat', 'message-circle'], ['kontak', 'CRM Kontak', 'contact', 'ADMIN']] },
   { grp: 'Dokumen & Data', items: [['dokumen', 'Dokumen & TTD', 'file-pen-line'], ['migrasi', 'Migrasi Data', 'database', 'ADMIN']] },
-  { grp: 'Sistem', items: [['pengaturan', 'Pengaturan', 'settings', 'ADMIN']] }
+  { grp: 'Sistem', items: [['master', 'Master Data', 'layers', 'ADMIN'], ['pengaturan', 'Pengaturan', 'settings', 'ADMIN']] }
 ];
 const BOTTOM = [['dasbor', 'Dasbor', 'layout-dashboard'], ['mahasiswa', 'Mahasiswa', 'graduation-cap'], ['program', 'Program', 'megaphone'], ['rapat', 'Catatan', 'file-text']];
 const LOGO = () => ic('graduation-cap', 'lg');

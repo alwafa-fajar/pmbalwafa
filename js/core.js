@@ -25,9 +25,43 @@ function emit(ev, d) { (bus[ev] || []).forEach(f => { try { f(d); } catch (e) { 
 const isAdmin = () => !!(App.user && App.user.peran === 'ADMIN');
 const S = () => ((App.data.meta || {}).pengaturan || {});
 const jsonS = (k, d) => { try { return JSON.parse(S()[k] || '') || d; } catch (e) { return d; } };
-const JALUR = ['Reguler', 'Sore', 'Inter Ikhwan', 'Inter Akhwat'];
-const PRODI = ['HES', 'EI', 'PAI', 'IAT'];
-const prodiLabel = p => (jsonS('PRODI_LABEL', {})[p] || p);
+/* v1.2: Program Kelas (dulu "jalur") & Program Studi diambil dari MASTER DATA — array diisi ulang di tempat saat meta berubah. */
+const JALUR = [], PRODI = [];
+const MASTER = { prodi: [], kelas: [], angkatan: [], gelombang: [], ujian: [], bayar: [], asrama: [], respon: [] };
+const MASTER_LAMA = { kelas: ['Reguler', 'Sore', 'Inter Ikhwan', 'Inter Akhwat'], prodi: ['HES', 'EI', 'PAI', 'IAT'] };
+function muatMaster() {
+  const meta = App.data.meta || {}, m = meta.master;
+  Object.keys(MASTER).forEach(k => { MASTER[k] = (m && m[k]) || []; });
+  if (!m) {                                                   // backend lama (< v1.2): susun dari daftar tetap
+    MASTER.kelas = (meta.jalur || MASTER_LAMA.kelas).map(k => ({ kode: k, nama: k, alias: '', grup: /^Inter/.test(k) ? 'Internasional' : '', arti: '', aktif: true }));
+    MASTER.prodi = (meta.prodi || MASTER_LAMA.prodi).map(k => ({ kode: k, nama: jsonS('PRODI_LABEL', {})[k] || k, alias: '', aktif: true }));
+    MASTER.respon = ['Belum Tes', 'Belum Daftar Ulang', 'Mengundurkan Diri', '-'].map(k => ({ kode: k, nama: k === '-' ? 'Tuntas' : k, aktif: true, sistem: true }));
+    MASTER.ujian = [['Belum Tes', 'belum'], ['Lulus', 'lulus'], ['Tidak Lulus', 'tidak_lulus']].map(x => ({ kode: x[0], nama: x[0], arti: x[1], aktif: true }));
+    MASTER.bayar = [['Belum Bayar', 'belum'], ['Cicil', 'cicil'], ['Lunas', 'lunas']].map(x => ({ kode: x[0], nama: x[0], arti: x[1], aktif: true }));
+    MASTER.asrama = [['Tidak Asrama', 'tidak'], ['Asrama', 'ya'], ['Asrama Gratis', 'ya']].map(x => ({ kode: x[0], nama: x[0], arti: x[1], aktif: true }));
+  }
+  JALUR.length = 0; MASTER.kelas.filter(x => x.aktif).forEach(x => JALUR.push(x.kode));
+  PRODI.length = 0; MASTER.prodi.filter(x => x.aktif).forEach(x => PRODI.push(x.kode));
+  _idxM = {};
+}
+/** Kunci pencocokan sama dengan server: huruf kecil, tanpa awalan "S1", tanpa tanda baca. */
+const nk = s => String(s == null ? '' : s).toLowerCase().replace(/^\s*(s1|s-1|d3|s2)\s+/, '').replace(/[^a-z0-9]/g, '');
+let _idxM = {};
+function cariM(jenis, v) {
+  if (!_idxM[jenis]) { const idx = {}; (MASTER[jenis] || []).forEach(it => [it.kode, it.nama].concat(String(it.alias || '').split(',')).forEach(a => { const n = nk(a); if (n && !idx[n]) idx[n] = it; })); _idxM[jenis] = idx; }
+  const n = nk(v); return n ? (_idxM[jenis][n] || null) : null;
+}
+const prodiLabel = p => { const it = (MASTER.prodi || []).find(x => x.kode === p); return it ? it.nama : (jsonS('PRODI_LABEL', {})[p] || p); };
+const kelasLabel = k => { const it = (MASTER.kelas || []).find(x => x.kode === k); return it ? it.nama : (k || '-'); };
+/** Makna status pembayaran (belum/cicil/lunas) — sama dengan bayarStatus_ di server. */
+function artiBayar(v) { const it = cariM('bayar', v); if (it && it.arti) return it.arti; const s = String(v == null ? '' : v).trim(); if (!s || /^(0|-|x|no|n|tidak|tdk|belum|blm|false|kosong|null)$/i.test(s) || /belum/i.test(s)) return 'belum'; return /cicil|angsur|sebagian|dp/i.test(s) ? 'cicil' : 'lunas'; }
+/** Angkatan & gelombang dari tanggal (pratinjau impor) — sama dengan server. */
+function angkatanDari(tgl) {
+  if (!tgl) return ''; const a = (MASTER.angkatan || []).find(x => x.mulai && x.selesai && tgl >= x.mulai && tgl <= x.selesai);
+  if (a) return a.kode; const y = +tgl.slice(0, 4), m = +tgl.slice(5, 7); return String(m >= 11 ? y + 1 : y);
+}
+function gelombangDari(tgl, ang) { if (!tgl) return ''; const g = (MASTER.gelombang || []).find(x => (!x.grup || x.grup === ang) && x.mulai && x.selesai && tgl >= x.mulai && tgl <= x.selesai); return g ? g.nama : ''; }
+const angkatanKini = () => { const d = new Date(); return String(d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear()); };
 
 /* ------------------------------ Format -------------------------------- */
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -82,6 +116,7 @@ const Auth = {
 function muatCache() {
   App.vers = Store.get(ukey('vers'), {});
   DS.forEach(n => { const c = Store.get(ukey('ds:' + n), null); if (c) { App.data[n] = c; if (n === 'pendaftar') App.P = decodeP(c); } else delete App.vers[n]; });
+  muatMaster();
   App.lastSync = Store.get(ukey('lastSync'), 0);
 }
 function hapusCacheUser() { Object.keys(localStorage).filter(x => x.indexOf(LS + ukey('')) === 0).forEach(x => localStorage.removeItem(x)); }
@@ -177,12 +212,13 @@ function decodeP(ds) {
   const c = ds.c;
   return ds.r.map(r => { const o = {}; c.forEach((k, i) => o[k] = r[i]); o.f = parseFlags(o.flags || ''); return o; });
 }
-function parseFlags(s) { return { U: s.includes('U'), D: s.includes('D'), K: s.includes('K'), L: s.includes('L'), P: s.includes('P'), T: s.includes('T'), C: s.includes('C'), u: s.slice(-1) }; }
+function parseFlags(s) { return { U: s.includes('U'), D: s.includes('D'), K: s.includes('K'), L: s.includes('L'), P: s.includes('P'), T: s.includes('T'), C: s.includes('C'), R: s.includes('R'), A: s.includes('A'), u: s.slice(-1) }; }
 function applySync(s) {
   if (!s) return;
   const changed = Object.keys(s.data || {});
   if (s.data && Array.isArray(s.data.rapat)) s.data.rapat.forEach(c => { if (!Array.isArray(c.poin)) c.poin = String(c.keputusan_tindak_lanjut || '').split(/\r?\n/).map(x => x.replace(/^\s*(\d+[.)]|[-•*])\s*/, '').trim()).filter(Boolean).map((t, i) => ({ id: 'L' + (i + 1), teks: t, selesai: c.status_tindak_lanjut === 'Selesai' })); });
   changed.forEach(n => { App.data[n] = s.data[n]; if (n === 'pendaftar') App.P = decodeP(s.data[n]); Store.set(ukey('ds:' + n), s.data[n]); });
+  if (changed.indexOf('meta') > -1) muatMaster();
   Object.assign(App.vers, s.vers || {});
   App.lastSync = Date.now();
   Store.set(ukey('vers'), App.vers); Store.set(ukey('lastSync'), App.lastSync);
@@ -295,11 +331,18 @@ function pagerHtml(total, page, per) {
 
 /* ------------------------- Label status pendaftar ---------------------- */
 const RESPON_STYLE = { 'Belum Tes': 'b-info', 'Belum Daftar Ulang': 'b-warn', 'Mengundurkan Diri': 'b-bad', '-': 'b-mute' };
-const responBadge = r => '<span class="badge ' + (RESPON_STYLE[r] || 'b-mute') + '">' + esc(r && r !== '-' ? r : 'Tuntas') + '</span>';
+const responNama = r => { const it = (MASTER.respon || []).find(x => x.kode === r); return it ? it.nama : (r && r !== '-' ? r : 'Tuntas'); };
+const responBadge = r => '<span class="badge ' + (RESPON_STYLE[r] || (r && r !== '-' ? 'b-info' : 'b-mute')) + '">' + esc(responNama(r)) + '</span>';
 function ujianBadge(f) { return f.u === '1' ? '<span class="badge b-ok">Lulus</span>' : f.u === '0' ? '<span class="badge b-bad">Tidak Lulus</span>' : '<span class="badge b-mute">Belum Tes</span>'; }
 function bayarStatus(f) {
   if (f.U) return ['Undur Diri', 'b-bad']; if (f.L) return ['Lunas UKT', 'b-ok']; if (f.K && f.C) return ['Cicil UKT', 'b-warn'];
-  if (f.K) return ['Bayar UKT', 'b-ok']; if (f.P) return ['Uang Pangkal', 'b-info']; if (f.D) return ['Registrasi', 'b-peach']; return ['Belum Bayar', 'b-mute'];
+  if (f.K) return ['Bayar UKT', 'b-ok']; if (f.D) return ['Daftar Ulang', 'b-info']; if (f.P) return ['Cicil Pangkal', 'b-warn']; if (f.R) return ['Registrasi', 'b-peach']; return ['Belum Bayar', 'b-mute'];
+}
+/** v1.2: tiga komponen pembayaran ringkas — Reg / Uang Pangkal / UKT */
+function bayarMini(p) {
+  const t = { lunas: ['✓', 'b-ok'], cicil: ['½', 'b-warn'], belum: ['–', 'b-mute'] };
+  return '<span class="bayar-mini">' + [['Reg', p.registrasi], ['UP', p.pangkal], ['UKT', p.ukt]].map(x => { const a = t[artiBayar(x[1])];
+    return '<span class="badge plain ' + a[1] + '" title="' + esc(x[0] + ': ' + (x[1] || 'Belum')) + '">' + x[0] + ' ' + a[0] + '</span>'; }).join('') + '</span>';
 }
 const bayarBadge = f => { const b = bayarStatus(f); return '<span class="badge ' + b[1] + '">' + b[0] + '</span>'; };
 const waBadge = s => s === 'Terdaftar' ? '<span class="badge b-ok plain">✓ WA</span>' : s === 'Tidak Terdaftar' ? '<span class="badge b-bad plain">✕ bukan WA</span>' : '';

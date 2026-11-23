@@ -53,12 +53,9 @@
         // ------------------ MASTER DATA
         '<div class="card card-pad"><div class="row mb16" style="flex-wrap:nowrap"><span class="phase-ico">' + ic('calendar-range') + '</span><div><h3 class="h3">Master data & tahun akademik</h3><p class="sub">Periode aktif, target, dan alokasi kuota.</p></div></div>' +
         '<div class="form-grid">' + TEKS.map(t => inp(t[0], t[1], t[2])).join('') +
-        '<div class="field"><label for="s_PRODI_INTER">Prodi jalur Internasional</label><select class="select" id="s_PRODI_INTER" data-s="PRODI_INTER">' + PRODI.map(p => '<option value="' + p + '" ' + ((d.PRODI_INTER || 'HES') === p ? 'selected' : '') + '>' + p + ' — ' + esc(lbl[p] || p) + '</option>').join('') + '</select><div class="help">Internasional hanya 1 prodi; dipakai bila data tempel tanpa kolom prodi.</div></div></div>' +
+        '</div>' +
         inp('APP_URL', 'Alamat aplikasi (GitHub Pages)', 'url', 'Dipakai untuk {link} di pesan dan QR verifikasi dokumen, mis. https://akun.github.io/laporan-pmb/') +
-        '<div class="flabel mb8">Alokasi kuota per jalur</div><div class="table-card mb16"><table class="t"><thead><tr><th>Jalur</th><th class="r">Kuota</th><th class="r">Pendaftar</th></tr></thead><tbody>' +
-        JALUR.map(j => '<tr><td class="bold">' + j + '</td><td class="r"><input class="input" style="min-height:36px;width:110px;text-align:right" type="number" min="0" data-kj="' + j + '" value="' + (kuotaJ[j] || 0) + '"></td><td class="r">' + App.P.filter(p => p.jalur === j).length + '</td></tr>').join('') + '</tbody></table></div>' +
-        '<div class="flabel mb8">Program studi</div><div class="table-card"><div class="table-wrap"><table class="t"><thead><tr><th>Kode</th><th>Nama lengkap</th><th class="r">Kuota</th></tr></thead><tbody>' +
-        PRODI.map(p => '<tr><td class="bold">' + p + '</td><td><input class="input" style="min-height:36px" data-lp="' + p + '" value="' + esc(lbl[p] || '') + '"></td><td class="r"><input class="input" style="min-height:36px;width:100px;text-align:right" type="number" min="0" data-kp="' + p + '" value="' + (kuotaP[p] || 0) + '"></td></tr>').join('') + '</tbody></table></div></div></div>' +
+        '<a class="callout info" href="#/master" style="text-decoration:none">' + ic('layers', 'sm') + '<div><b>Program studi, program kelas, kuota, angkatan, dan gelombang</b> kini diatur di menu <b>Master Data</b> →</div></a></div>' +
         '</div><div class="stack sticky" style="gap:22px">' +
         // ------------------ AKUN
         '<div class="card card-pad"><div class="row mb16" style="flex-wrap:nowrap"><span class="phase-ico">' + ic('user-round-cog') + '</span><div><h3 class="h3">Manajemen akun & hak akses</h3><p class="sub">Dua akun bersama operasional PMB.</p></div></div><div data-r="akun"></div></div>' +
