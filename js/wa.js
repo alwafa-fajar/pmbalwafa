@@ -2,13 +2,17 @@
 'use strict';
 (function () {
   const RESP = [['Belum Tes', 'Prioritas 1', 'Belum Ikut Tes', '--butter-bg', '--butter-fg'], ['Belum Daftar Ulang', 'Tahap 2', 'Belum Registrasi', '--blue-bg', '--blue-fg'],
-    ['Mengundurkan Diri', 'Follow-up', 'Undur Diri', '--rose-bg', '--rose-fg'], ['Sudah Registrasi', 'Grup & Bayar', 'Sudah Registrasi', '--sage-bg', '--sage-fg'],
+    ['Mengundurkan Diri', 'Follow-up', 'Undur Diri', '--rose-bg', '--rose-fg'], ['Sudah Tes Seleksi', 'Daftar Ulang', 'Sudah Tes Seleksi', '--sage-bg', '--sage-fg'],
     ['Belum UKT', 'Pengingat', 'Belum UKT', '--butter-bg', '--butter-fg'], ['Asrama', 'Info asrama', 'Asrama', '--blue-bg', '--blue-fg'],
     ['Umum', 'Semua', 'Semua Pendaftar', '--cream-bg', '--cream-fg']];
-  /* v1.1: kelompok "Sudah Registrasi" = registrasi bertanda & bukan undur diri; sub-filter status bayar untuk pengingat */
+  /* sub-filter status bayar untuk kelompok "Sudah Tes Seleksi" (follow-up Daftar Ulang / UKT) */
   const BAYAR = [['', 'Semua'], ['pangkal', 'Belum Uang Pangkal'], ['ukt', 'Belum bayar UKT'], ['lunas', 'Belum lunas']];
-  /* v1.2: Sudah Registrasi = Registrasi dibayar · Belum UKT = lulus ujian, belum bayar UKT · Asrama = memilih asrama (sub-filter jenis asrama dari master) */
-  const cocokRespon = (p, r) => r === 'Umum' || (r === 'Sudah Registrasi' ? (p.f.R && !p.f.U && (!B.bayar || (B.bayar === 'pangkal' && !p.f.D) || (B.bayar === 'ukt' && !p.f.K) || (B.bayar === 'lunas' && !p.f.L)))
+  /* v1.2: Belum UKT = lulus ujian, belum bayar UKT · Asrama = memilih asrama (sub-filter jenis asrama dari master) */
+  /* v1.3: Sudah Tes Seleksi = semua yang status ujiannya sudah terisi (lulus / tidak lulus), termasuk yang undur diri (untuk konfirmasi ulang) — follow-up pembayaran Daftar Ulang */
+  const sudahTes = p => p.f.u !== '_';
+  /* templat lama berkelompok "Sudah Registrasi" otomatis ikut kelompok penggantinya */
+  const grupTpl = t => t && t.untuk_respon === 'Sudah Registrasi' ? 'Sudah Tes Seleksi' : (t && t.untuk_respon);
+  const cocokRespon = (p, r) => r === 'Umum' || (r === 'Sudah Tes Seleksi' ? (sudahTes(p) && (!B.bayar || (B.bayar === 'pangkal' && !p.f.D) || (B.bayar === 'ukt' && !p.f.K) || (B.bayar === 'lunas' && !p.f.L)))
     : r === 'Belum UKT' ? (!p.f.U && p.f.u === '1' && !p.f.K) : r === 'Asrama' ? (p.f.A && !p.f.U && (!B.asrama || nk(p.asrama) === nk(B.asrama))) : p.respon === r);
   const varKosong = t => Array.from(new Set((String(t || '').match(/\{(\w+)\}/g) || [])));
   const B = { respon: 'Belum Tes', jalur: new Set(), prodi: new Set(), ids: null, kontak: null, hanyaWA: false, kecuali: new Set(), templatId: '', pesan: '', judul: '',
@@ -72,7 +76,7 @@
       if (pf) {
         App.prefill.blast = null; B.kecuali.clear(); B.konfirmasi = false;
         B.respon = pf.respon || 'Umum'; B.jalur = new Set(pf.jalur || []); B.prodi = new Set(pf.prodi || []); B.ids = pf.ids || null; B.kontak = pf.kontak || null;
-        if (pf.templatId) { const t = W().templat.find(x => x.id === pf.templatId); if (t) { B.templatId = t.id; B.pesan = t.isi_pesan; if (t.untuk_respon !== 'Umum' && !pf.respon) B.respon = t.untuk_respon; } }
+        if (pf.templatId) { const t = W().templat.find(x => x.id === pf.templatId); if (t) { B.templatId = t.id; B.pesan = t.isi_pesan; if (grupTpl(t) !== 'Umum' && !pf.respon) B.respon = grupTpl(t); } }
         else pilihTemplatBawaan(true);
         Pages.blast.render(el);
       } else if (!B.pesan) { pilihTemplatBawaan(); renderKiri(el); renderKanan(el); }
@@ -81,7 +85,7 @@
   });
   function tog(set, v) { if (set.has(v)) set.delete(v); else set.add(v); B.ids = null; }
   function pilihTemplatBawaan(paksa) {
-    const t = W().templat.find(x => x.untuk_respon === B.respon) || W().templat.find(x => x.untuk_respon === 'Umum');
+    const t = W().templat.find(x => grupTpl(x) === B.respon) || W().templat.find(x => x.untuk_respon === 'Umum');
     if (t && (paksa || !B.pesan || W().templat.some(x => x.isi_pesan === B.pesan))) { B.templatId = t.id; B.pesan = t.isi_pesan; }
   }
   function kandidat() {
@@ -110,7 +114,7 @@
       '<p class="help mt8">Server tetap mengirim satu batch per menit walau halaman ini ditutup. Mode otomatis di sini hanya mempercepat.</p></div>';
   }
   function renderKiri(el) {
-    const A = analisa(), tpl = W().templat, filt = tpl.filter(t => t.untuk_respon === B.respon || t.untuk_respon === 'Umum' || B.respon === 'Umum');
+    const A = analisa(), tpl = W().templat, filt = tpl.filter(t => grupTpl(t) === B.respon || t.untuk_respon === 'Umum' || B.respon === 'Umum');
     const hit = r => App.P.filter(p => cocokRespon(p, r) && (!B.jalur.size || B.jalur.has(p.jalur)) && (!B.prodi.size || B.prodi.has(p.prodi))).length;
     const g = Object.keys(jsonS('VARIABEL_PESAN', {}));
     const step = B.konfirmasi ? 3 : (A.ok.length ? 2 : 1);
@@ -123,7 +127,7 @@
       '<div class="rcards mb16" ' + (mode ? 'style="opacity:.5"' : '') + '>' + RESP.map(r => '<button class="rcard ' + (B.respon === r[0] && !mode ? 'on' : '') + '" data-resp="' + r[0] + '" style="--tint:var(' + r[3] + ');--fg:var(' + r[4] + ')"><div class="rt"><span class="rdot">' + (B.respon === r[0] && !mode ? ic('check', 'sm') : '') + '</span><span class="badge plain" style="background:#fff;color:var(' + r[4] + ')">' + r[1] + '</span></div><div class="rn">' + r[2] + '</div><div class="rv">' + F.n(hit(r[0])) + '<small>pendaftar</small></div></button>').join('') + '</div>' +
       '<div class="chips mb8"><span class="chip-row-label">Program kelas:</span><button class="chip ' + (!B.jalur.size ? 'on' : '') + '" data-act="semua-jalur">Semua program kelas</button>' + JALUR.map(j => '<button class="chip ' + (B.jalur.has(j) ? 'on' : '') + '" data-jalur="' + esc(j) + '">' + esc(kelasLabel(j)) + ' <span class="n">' + App.P.filter(p => p.jalur === j && cocokRespon(p, B.respon)).length + '</span></button>').join('') + '</div>' +
       (B.respon === 'Asrama' && !mode ? '<div class="chips mb8"><span class="chip-row-label">Jenis asrama:</span><button class="chip ' + (!B.asrama ? 'on' : '') + '" data-asr="">Semua</button>' + MASTER.asrama.filter(x => x.arti === 'ya' && x.aktif).map(x => '<button class="chip ' + (B.asrama === x.nama ? 'on' : '') + '" data-asr="' + esc(x.nama) + '">' + esc(x.nama) + '</button>').join('') + '</div>' : '') +
-      (B.respon === 'Sudah Registrasi' && !mode ? '<div class="chips mb8"><span class="chip-row-label">Status bayar:</span>' + BAYAR.map(x => '<button class="chip ' + (B.bayar === x[0] ? 'on' : '') + '" data-bayar="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' : '') +
+      (B.respon === 'Sudah Tes Seleksi' && !mode ? '<div class="chips mb8"><span class="chip-row-label">Status bayar:</span>' + BAYAR.map(x => '<button class="chip ' + (B.bayar === x[0] ? 'on' : '') + '" data-bayar="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' : '') +
       '<div class="chips mb16"><span class="chip-row-label">Program studi:</span><button class="chip ' + (!B.prodi.size ? 'on' : '') + '" data-act="semua-prodi">Semua prodi</button>' + PRODI.map(p => '<button class="chip ' + (B.prodi.has(p) ? 'on' : '') + '" data-prodi="' + esc(p) + '">' + esc(p) + ' (' + esc(prodiLabel(p)) + ')</button>').join('') + '</div>' +
       '<label class="check mb16"><span class="switch"><input type="checkbox" id="bHanyaWA" ' + (B.hanyaWA ? 'checked' : '') + '></span> Lewati nomor yang terdeteksi bukan WhatsApp</label>' +
       '<div style="background:#FFF6EE;border-radius:16px;padding:14px" data-r="ringkas"></div></div>' +
@@ -210,7 +214,7 @@
       const A = analisa();
       if (!(await confirmBox({ title: 'Kirim ke ' + A.ok.length + ' nomor?', pesan: 'Pesan masuk antrean dan dikirim bertahap per batch ' + (B.batch || S().WA_BATCH || 20) + ' dengan jeda ' + (B.jeda || S().WA_JEDA) + ' detik. Blast bisa dihentikan kapan saja.', ok: 'Ya, mulai blast' }))) return;
       busy(b, true, 'Membuat antrean…');
-      const r = await api('blastBuat', { judul: B.judul, pesan: B.pesan, templatId: B.templatId, respon: B.kontak || B.ids ? 'Pilihan manual' : B.respon + (B.respon === 'Sudah Registrasi' && B.bayar ? ' • ' + BAYAR.find(x => x[0] === B.bayar)[1] : '') + (B.respon === 'Asrama' && B.asrama ? ' • ' + B.asrama : ''),
+      const r = await api('blastBuat', { judul: B.judul, pesan: B.pesan, templatId: B.templatId, respon: B.kontak || B.ids ? 'Pilihan manual' : B.respon + (B.respon === 'Sudah Tes Seleksi' && B.bayar ? ' • ' + BAYAR.find(x => x[0] === B.bayar)[1] : '') + (B.respon === 'Asrama' && B.asrama ? ' • ' + B.asrama : ''),
         filter: { jalur: Array.from(B.jalur), prodi: Array.from(B.prodi) }, ids: B.kontak ? [] : A.ok.map(p => p.id), kontakIds: B.kontak ? A.ok.map(p => p.id) : [],
         hanyaWA: B.hanyaWA, ukuranBatch: B.batch || Number(S().WA_BATCH) || 20, jeda: B.jeda || S().WA_JEDA });
       busy(b, false);
@@ -289,8 +293,8 @@
         '<span class="small muted" style="max-width:420px">' + ic('info', 'sm') + ' Variabel seperti {nama} dan {prodi} diisi otomatis dari database calon mahasiswa.</span>';
       const isi = el.querySelector('[data-r="isi"]');
       if (P.tab === 'templat') isi.innerHTML = w.templat.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">' + w.templat.map(t => {
-        const v = Array.from(new Set((t.isi_pesan.match(/\{\w+\}/g) || []))), c = ({ 'Belum Tes': 'b-warn', 'Belum Daftar Ulang': 'b-info', 'Mengundurkan Diri': 'b-bad', 'Sudah Registrasi': 'b-ok', 'Belum UKT': 'b-warn', 'Asrama': 'b-info' }[t.untuk_respon] || 'b-peach');
-        return '<div class="tpl-card"><div class="row-between"><span class="badge plain ' + c + '">' + esc(t.untuk_respon) + '</span>' + ic('message-square', 'sm') + '</div><h4>' + esc(t.nama_templat) + '</h4><div class="tpl-prev">' + esc(t.isi_pesan) + '</div>' +
+        const v = Array.from(new Set((t.isi_pesan.match(/\{\w+\}/g) || []))), c = ({ 'Belum Tes': 'b-warn', 'Belum Daftar Ulang': 'b-info', 'Mengundurkan Diri': 'b-bad', 'Sudah Tes Seleksi': 'b-ok', 'Belum UKT': 'b-warn', 'Asrama': 'b-info' }[grupTpl(t)] || 'b-peach');
+        return '<div class="tpl-card"><div class="row-between"><span class="badge plain ' + c + '">' + esc(grupTpl(t)) + '</span>' + ic('message-square', 'sm') + '</div><h4>' + esc(t.nama_templat) + '</h4><div class="tpl-prev">' + esc(t.isi_pesan) + '</div>' +
           '<div><div class="flabel" style="color:var(--muted)">Variabel aktif</div><div class="chips mt8">' + v.map(x => '<span class="tag-mini">' + esc(x) + '</span>').join('') + '</div></div>' +
           '<div class="row-between small muted" style="margin-top:auto"><span>Dibuat: ' + F.tgl(t.dibuat) + '</span><span class="terracotta">Terpakai ' + t.dipakai + 'x</span></div>' +
           (admin ? '<button class="btn btn-primary btn-sm" data-act="pakai" data-id="' + t.id + '">' + ic('send', 'sm') + 'Gunakan di Blast</button><div class="grid g2" style="gap:8px"><button class="btn btn-white btn-sm" data-act="tpl-edit" data-id="' + t.id + '">Edit</button><button class="btn btn-white btn-sm" data-act="tpl-hapus" data-id="' + t.id + '">Hapus</button></div>' : '') + '</div>';
@@ -323,7 +327,7 @@
     const a = b.dataset.act, id = b.dataset.id;
     if (a === 'tpl-baru') formTemplat({});
     if (a === 'tpl-edit') formTemplat(W().templat.find(t => t.id === id));
-    if (a === 'pakai') { const t = W().templat.find(x => x.id === id); App.prefill.blast = { templatId: id, respon: t && t.untuk_respon }; go('blast'); }
+    if (a === 'pakai') { const t = W().templat.find(x => x.id === id); App.prefill.blast = { templatId: id, respon: grupTpl(t) }; go('blast'); }
     if (a === 'tpl-hapus') { if (!(await confirmBox({ title: 'Hapus templat?', pesan: 'Templat ini tidak bisa dipulihkan.', ok: 'Hapus', danger: true }))) return; const r = await api('templatHapus', { id }); toast(r.message, r.success ? 'ok' : 'err'); }
     if (a === 'rincian') rincianBlast(id);
     if (a === 'stop') { if (!(await confirmBox({ title: 'Hentikan blast?', pesan: 'Pesan yang belum terkirim dibatalkan.', ok: 'Hentikan', danger: true }))) return; const r = await api('blastHentikan', { blastId: id }); toast(r.message, r.success ? 'ok' : 'err'); }
@@ -338,7 +342,7 @@
     const g = Object.keys(jsonS('VARIABEL_PESAN', {}));
     const m = modal({ title: t.id ? 'Ubah templat' : 'Templat baru', size: 'wide',
       body: '<div class="form-grid"><div class="field"><label>Nama templat *</label><input class="input" id="tN" value="' + esc(t.nama_templat || '') + '"></div>' +
-        '<div class="field"><label>Untuk kelompok respon</label><select class="select" id="tR">' + MASTER.respon.map(x => x.kode).filter(k => k !== '-').concat(['Sudah Registrasi', 'Belum UKT', 'Asrama', 'Umum']).map(r => '<option ' + (t.untuk_respon === r ? 'selected' : '') + '>' + r + '</option>').join('') + '</select></div></div>' +
+        '<div class="field"><label>Untuk kelompok respon</label><select class="select" id="tR">' + MASTER.respon.map(x => x.kode).filter(k => k !== '-').concat(['Sudah Tes Seleksi', 'Belum UKT', 'Asrama', 'Umum']).map(r => '<option ' + (grupTpl(t) === r ? 'selected' : '') + '>' + r + '</option>').join('') + '</select></div></div>' +
         '<div class="chips mb8">' + ['nama', 'prodi', 'prodi_lengkap', 'jalur', 'institusi', 'gelombang'].concat(g).map(v => '<button class="var-chip" data-v="{' + v + '}">+ {' + v + '}</button>').join('') + '</div>' +
         '<div class="grid g2"><div class="field"><label>Isi pesan *</label><textarea class="textarea" id="tI" rows="10">' + esc(t.isi_pesan || '') + '</textarea></div><div><div class="flabel mb8">Pratinjau</div><div class="bubble" id="tP" style="margin-left:0"></div></div></div>',
       foot: '<button class="btn btn-ghost" data-x>Batal</button><button class="btn btn-primary" id="tOk">Simpan Templat</button>' });

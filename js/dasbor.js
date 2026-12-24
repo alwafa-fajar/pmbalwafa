@@ -55,7 +55,7 @@
       if (!R || !R.total) {
         g.innerHTML = '<div class="card card-pad" style="grid-column:1/-1">' + emptyBox('file-up', R0v && R0v.total ? 'Belum ada pendaftar angkatan ' + st.ang : 'Belum ada data pendaftar', R0v && R0v.total ? 'Pilih angkatan lain atau import data terbaru.' : 'Import file Excel pendaftar di menu Data Mahasiswa untuk mengisi dasbor.',
           isAdmin() ? '<button class="btn btn-primary" data-act="tempel">' + ic('file-up') + 'Import Excel</button>' : '') + '</div>' + kartuTL();
-      } else g.innerHTML = kartuCalon(R) + kartuDU(R) + kartuUKT(R) + kartuReal(R) + kartuTahfizh(R) + kartuTL();
+      } else g.innerHTML = kartuCalon(R) + kartuDU(R) + kartuTahfizh(R) + kartuReal(R) + kartuUKT(R) + kartuTL();     // v1.3: Tahfizh di posisi 3, UKT di posisi 5
       el.querySelector('[data-r="foot"]').innerHTML = '<div class="foot-note"><span>' + ic('cloud-upload', 'sm') + ' Angka dihitung di server dari sheet PENDAFTAR dan disimpan sementara agar cepat.</span><span>Otoritas: PMB ' + esc(s.NAMA_INSTITUSI || 'STIS Al Wafa') + '</span></div>';
       gambarGrafik(el);
     }
@@ -186,7 +186,7 @@
   }
   function kartuUKT(R) {
     const d = tot(R, 'du'), k = tot(R, 'ukt');
-    return '<div class="phase" ' + sty('ukt') + '>' + kepala('Fase 03', '3. Membayar UKT', 'wallet') +
+    return '<div class="phase" ' + sty('ukt') + '>' + kepala('Fase 03', '5. Membayar UKT', 'wallet') +
       '<div class="hero-num"><b>' + F.n(k) + '</b><span>Mahasiswa membayar UKT · ' + F.n(tot(R, 'lunas')) + ' lunas</span></div>' + kotakJalur(R, 'ukt') +
       '<div class="conv"><div class="ch"><span>Persentase bayar UKT dari daftar ulang</span><b>' + F.pct(k, d) + '</b></div><div class="progress ok"><i style="width:' + (d ? Math.min(100, k * 100 / d) : 0) + '%"></i></div>' +
       '<div class="ch small"><span>Uang pangkal: <b>' + F.n(tot(R, 'pangkal')) + '</b></span><span>Cicil: <b>' + F.n(tot(R, 'cicil')) + '</b></span></div></div></div>';
@@ -201,11 +201,12 @@
       (n ? urut.map(k => '<div class="info-row"><span><i class="dot"></i>' + esc(k) + '</span><b class="num">' + F.n(info[k]) + ' <span class="muted small">(' + F.pct(info[k], n) + ')</span></b><div class="progress thin"><i style="width:' + (info[k] * 100 / n) + '%"></i></div></div>').join('')
         : '<p class="muted small">Kolom info belum terisi pada data yang ditempel.</p>') + '</div>';
   }
+  /* v1.3: Peminat Tahfizh + S1 = pendaftar yang Program Tahfiz-nya diaktifkan (sama dengan filter Tahfiz di Data Mahasiswa) — tidak bergantung pada pembayaran */
   function kartuTahfizh(R) {
-    const t = tot(R, 'tdu');
-    return '<div class="phase" ' + sty('tdu') + '>' + kepala('Unggulan', '5. Daftar Ulang Tahfizh + S1', 'book-open') +
-      '<div class="hero-num"><b>' + F.n(t) + '</b><span>Mahasiswa tahfizh terdaftar ulang · ' + F.n(tot(R, 'tahfizh')) + ' peminat</span></div>' +
-      '<div class="thf-grid">' + PRO().map(p => { const v = J().reduce((a, j) => a + g(R, 'tdu', j, p), 0);
+    const t = tot(R, 'tahfizh');
+    return '<div class="phase" ' + sty('tdu') + '>' + kepala('Unggulan', '3. Peminat Tahfizh + S1', 'book-open') +
+      '<div class="hero-num"><b>' + F.n(t) + '</b><span>Pendaftar dengan Program Tahfiz aktif</span></div>' +
+      '<div class="thf-grid">' + PRO().map(p => { const v = J().reduce((a, j) => a + g(R, 'tahfizh', j, p), 0);
         return '<div class="thf"><div class="t">' + p + '<span>' + F.pct(v, t) + '</span></div><div class="s">' + esc(prodiLabel(p)) + '</div><div class="v"><b>' + F.n(v) + '</b><span>Mahasiswa</span></div></div>'; }).join('') + '</div>' +
       '<div class="callout info mt16">' + ic('circle-check', 'sm') + 'Tahfizh adalah program tambahan yang dapat dipilih pendaftar kelas Sore.</div></div>';
   }
@@ -252,7 +253,7 @@
   /* ------------------------- Ekspor & bagikan ------------------------ */
   function eksporDasbor() {
     const R = RA(); if (!R || !R.total) return toast('Belum ada data.', 'warn');
-    const s = S(), ang = st.ang === 'semua' ? 'Semua angkatan' : 'Angkatan ' + st.ang, MET = [['calon', 'Calon Mahasiswa'], ['undur', 'Undur Diri / Tidak Lolos'], ['reg', 'Registrasi'], ['du', 'Daftar Ulang (Uang Pangkal Lunas)'], ['ukt', 'Membayar UKT'], ['lunas', 'Lunas UKT'], ['real', 'Total Real Calon Mahasiswa'], ['tdu', 'Daftar Ulang Tahfizh + S1'], ['belumTes', 'Belum Tes'], ['belumDU', 'Belum Daftar Ulang']];
+    const s = S(), ang = st.ang === 'semua' ? 'Semua angkatan' : 'Angkatan ' + st.ang, MET = [['calon', 'Calon Mahasiswa'], ['undur', 'Undur Diri / Tidak Lolos'], ['reg', 'Registrasi'], ['du', 'Daftar Ulang (Uang Pangkal Lunas)'], ['ukt', 'Membayar UKT'], ['lunas', 'Lunas UKT'], ['real', 'Total Real Calon Mahasiswa'], ['tahfizh', 'Peminat Tahfizh + S1'], ['tdu', 'Daftar Ulang Tahfizh + S1'], ['belumTes', 'Belum Tes'], ['belumDU', 'Belum Daftar Ulang']];
     const aoa = [['LAPORAN JUMLAH PENDAFTAR — PMB ' + (s.NAMA_INSTITUSI || '') + ' — ' + ang], ['Posisi data: ' + F.tglJam(R0().diperbarui)], [], ['Kategori', 'Program Kelas'].concat(PRO(), ['Total'])];
     MET.forEach(m => {
       J().forEach(j => aoa.push([m[1], kelasLabel(j)].concat(PRO().map(p => g(R, m[0], j, p)), [jumJ(R, m[0], j)])));
@@ -273,7 +274,7 @@
     return '*Laporan PMB ' + (s.NAMA_INSTITUSI || '') + ' — ' + (st.ang === 'semua' ? s.TAHUN_AKADEMIK || '' : 'Angkatan ' + st.ang) + '*\n' + F.tglJam(new Date()) + '\n\n' +
       '• Calon Mahasiswa: *' + F.n(sum('calon')) + '*\n  ' + J().map(j => kelasLabel(j) + ' ' + jumJ(R, 'calon', j)).join(' · ') + '\n' +
       '• Daftar Ulang: *' + F.n(sum('du')) + '*\n• Membayar UKT: *' + F.n(sum('ukt')) + '*\n• Undur Diri / Tidak Lolos: *' + F.n(sum('undur')) + '*\n' +
-      '• Total Real: *' + F.n(sum('real')) + '*\n• Daftar Ulang Tahfizh + S1: *' + F.n(sum('tdu')) + '*';
+      '• Total Real: *' + F.n(sum('real')) + '*\n• Peminat Tahfizh + S1: *' + F.n(sum('tahfizh')) + '*';
   }
   function bagikan() {
     if (!RA() || !RA().total) return toast('Belum ada data untuk dibagikan.', 'warn');
