@@ -10,10 +10,12 @@
   /* v1.2: Belum UKT = lulus ujian, belum bayar UKT · Asrama = memilih asrama (sub-filter jenis asrama dari master) */
   /* v1.3: Sudah Tes Seleksi = semua yang status ujiannya sudah terisi (lulus / tidak lulus), termasuk yang undur diri (untuk konfirmasi ulang) — follow-up pembayaran Daftar Ulang */
   const sudahTes = p => p.f.u !== '_';
+  /* v1.3.1: kartu "Belum Registrasi" (kode Belum Daftar Ulang, agar templatnya tetap terpakai) = belum bayar Registrasi Pendaftaran, bukan Uang Pangkal */
+  const belumReg = p => artiBayar(p.registrasi) === 'belum';
   /* templat lama berkelompok "Sudah Registrasi" otomatis ikut kelompok penggantinya */
   const grupTpl = t => t && t.untuk_respon === 'Sudah Registrasi' ? 'Sudah Tes Seleksi' : (t && t.untuk_respon);
   const cocokRespon = (p, r) => r === 'Umum' || (r === 'Sudah Tes Seleksi' ? (sudahTes(p) && (!B.bayar || (B.bayar === 'pangkal' && !p.f.D) || (B.bayar === 'ukt' && !p.f.K) || (B.bayar === 'lunas' && !p.f.L)))
-    : r === 'Belum UKT' ? (!p.f.U && p.f.u === '1' && !p.f.K) : r === 'Asrama' ? (p.f.A && !p.f.U && (!B.asrama || nk(p.asrama) === nk(B.asrama))) : p.respon === r);
+    : r === 'Belum Daftar Ulang' ? belumReg(p) : r === 'Belum UKT' ? (!p.f.U && p.f.u === '1' && !p.f.K) : r === 'Asrama' ? (p.f.A && !p.f.U && (!B.asrama || nk(p.asrama) === nk(B.asrama))) : p.respon === r);
   const varKosong = t => Array.from(new Set((String(t || '').match(/\{(\w+)\}/g) || [])));
   const B = { respon: 'Belum Tes', jalur: new Set(), prodi: new Set(), ids: null, kontak: null, hanyaWA: false, kecuali: new Set(), templatId: '', pesan: '', judul: '',
     batch: 0, jeda: '', konfirmasi: false, yakin: false, auto: true, next: 0, lihat: false, bayar: '', asrama: '' };
@@ -214,7 +216,7 @@
       const A = analisa();
       if (!(await confirmBox({ title: 'Kirim ke ' + A.ok.length + ' nomor?', pesan: 'Pesan masuk antrean dan dikirim bertahap per batch ' + (B.batch || S().WA_BATCH || 20) + ' dengan jeda ' + (B.jeda || S().WA_JEDA) + ' detik. Blast bisa dihentikan kapan saja.', ok: 'Ya, mulai blast' }))) return;
       busy(b, true, 'Membuat antrean…');
-      const r = await api('blastBuat', { judul: B.judul, pesan: B.pesan, templatId: B.templatId, respon: B.kontak || B.ids ? 'Pilihan manual' : B.respon + (B.respon === 'Sudah Tes Seleksi' && B.bayar ? ' • ' + BAYAR.find(x => x[0] === B.bayar)[1] : '') + (B.respon === 'Asrama' && B.asrama ? ' • ' + B.asrama : ''),
+      const r = await api('blastBuat', { judul: B.judul, pesan: B.pesan, templatId: B.templatId, respon: B.kontak || B.ids ? 'Pilihan manual' : (B.respon === 'Belum Daftar Ulang' ? 'Belum Registrasi' : B.respon) + (B.respon === 'Sudah Tes Seleksi' && B.bayar ? ' • ' + BAYAR.find(x => x[0] === B.bayar)[1] : '') + (B.respon === 'Asrama' && B.asrama ? ' • ' + B.asrama : ''),
         filter: { jalur: Array.from(B.jalur), prodi: Array.from(B.prodi) }, ids: B.kontak ? [] : A.ok.map(p => p.id), kontakIds: B.kontak ? A.ok.map(p => p.id) : [],
         hanyaWA: B.hanyaWA, ukuranBatch: B.batch || Number(S().WA_BATCH) || 20, jeda: B.jeda || S().WA_JEDA });
       busy(b, false);

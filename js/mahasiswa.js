@@ -123,7 +123,7 @@
     if (a === 'wa' || a === 'wa-sel') {
       const ids = a === 'wa-sel' ? Array.from(st.sel) : saring().map(p => p.id);
       if (!ids.length) return toast('Tidak ada penerima pada filter ini.', 'warn');
-      App.prefill.blast = { respon: st.f.respon && st.f.respon !== '-' ? st.f.respon : 'Umum', jalur: st.f.kelas ? [st.f.kelas] : [], prodi: st.f.prodi ? [st.f.prodi] : [], ids: a === 'wa-sel' || st.q || st.f.bayar || st.f.tahfiz ? ids : null };
+      App.prefill.blast = { respon: st.f.respon && st.f.respon !== '-' ? st.f.respon : 'Umum', jalur: st.f.kelas ? [st.f.kelas] : [], prodi: st.f.prodi ? [st.f.prodi] : [], ids: a === 'wa-sel' || st.q || st.f.bayar || st.f.tahfiz || st.f.respon === 'Belum Daftar Ulang' ? ids : null };
       go('blast');
     }
     if (a === 'surat-sel') { App.prefill.massal = { ids: Array.from(st.sel) }; go('dokumen', 'massal'); }
